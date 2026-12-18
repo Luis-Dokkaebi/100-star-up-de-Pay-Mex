@@ -175,6 +175,21 @@ form.card > label { margin-bottom: 0.6rem; }
 .startup-card { transition: transform 200ms var(--ease), box-shadow 200ms var(--ease); }
 .startup-card:hover { transform: translateY(-3px); box-shadow: 0 18px 36px -20px rgba(13, 15, 20, 0.45); }
 .startup-card p { margin: 0.2rem 0; font-size: 0.92rem; }
+.startup-card[data-n4] { cursor: pointer; }
+.startup-card .btn-n4 { margin-top: 0.7rem; width: 100%; justify-content: center; font-size: 0.85rem; padding: 0.45rem 0.7rem; background: #0d0f14; color: #2dd4bf; border: 1px solid #2dd4bf; }
+.startup-card .btn-n4:hover { background: #12161f; color: #2dd4bf; }
+
+/* Diálogo de la consola Dualidad N4 (oscuro, casi pantalla completa) */
+.n4-dialog { width: min(1520px, 98vw); max-width: 98vw; height: 96vh; max-height: 96vh; padding: 0; border: 1px solid #232736; border-radius: 14px; background: #07080d; color: #eceaf4; overflow: hidden; }
+.n4-dialog[open] { display: flex; flex-direction: column; }
+.n4-dialog::backdrop { background: rgba(5, 6, 10, 0.78); }
+.n4-dialog-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid #232736; }
+.n4-dialog-head > div { flex: 1 1 320px; min-width: 0; }
+.n4-dialog-head h2 { margin: 0; font-size: 1.1rem; color: #fff; }
+.n4-dialog-head .eyebrow { color: #2dd4bf; margin: 0 0 0.2rem; }
+.n4-dialog-head .btn:not(.btn-primary) { background: transparent; color: #eceaf4; border-color: #3b3f4a; }
+.n4-dialog-head .btn:not(.btn-primary):hover { color: #fff; box-shadow: 3px 3px 0 #2dd4bf; }
+.n4-dialog-body { flex: 1; min-height: 0; overflow-y: auto; }
 
 /* Alertas: icono + etiqueta + color (nunca solo color) */
 ul.alerts { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.35rem; }

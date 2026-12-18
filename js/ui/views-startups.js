@@ -5,6 +5,7 @@ import { MILESTONES, STATUS } from "../domain/journey.js";
 import { PAYMEX_AGENTS } from "../domain/agents.js";
 import { accountsFor, projectArr } from "../domain/finance.js";
 import { sevIcon } from "./views-home.js";
+import { bindN4Cards, openN4 } from "./n4-modal.js";
 
 const BANDS = [priceBand(79), priceBand(199), priceBand(399)];
 
@@ -45,6 +46,7 @@ export function directoryView(params) {
     };
     form.addEventListener("input", update);
     form.addEventListener("submit", (e) => e.preventDefault());
+    bindN4Cards(root.querySelector("#results"));
     update();
   };
   return { view, after };
@@ -52,7 +54,7 @@ export function directoryView(params) {
 
 function cards(list) {
   return html`<div class="cards">${list.map((s) => html`
-    <article class="card startup-card">
+    <article class="card startup-card" data-n4="${s.slug}" title="Abrir la orquestación N4 de ${s.name}">
       <p class="eyebrow">${s.id} · ${s.vertical}</p>
       <h2><a href="#/startup/${s.slug}">${s.name}</a></h2>
       <p>${cap(s.idea)}.</p>
@@ -62,6 +64,7 @@ function cards(list) {
         <div><dt>ARR sim.</dt><dd>${usd(s.snapshot.arr)}</dd></div>
         <div><dt>Pay Mex</dt><dd>${s.fxExposure ? "Activo" : "Opcional"}</dd></div>
       </dl>
+      <button class="btn btn-n4" type="button">Ver orquestación N4</button>
     </article>`)}</div>`;
 }
 
@@ -91,6 +94,7 @@ export function startupView(slug) {
       <button class="btn" type="button" data-print>Imprimir ficha</button>
       <a class="btn" href="#/inversores?s=${s.slug}">Pitch e investor room</a>
       <a class="btn" href="#/agentes?s=${s.slug}">Agentes de ${s.name}</a>
+      <button class="btn btn-primary" type="button" data-n4-open>Orquestación N4 · 33 agentes</button>
     </div>
   </header>
 
@@ -194,6 +198,8 @@ export function startupView(slug) {
 
   const after = (root) => {
     root.querySelector("[data-print]").addEventListener("click", () => window.print());
+    const n4Button = root.querySelector("[data-n4-open]");
+    n4Button.addEventListener("click", () => openN4(s.slug, n4Button));
     const form = root.querySelector("#sim");
     const run = () => {
       const f = Object.fromEntries(new FormData(form).entries());

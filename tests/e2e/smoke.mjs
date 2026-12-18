@@ -30,6 +30,18 @@ try {
       if (overflow) errors.push(`${r}: desbordamiento horizontal a ${viewport.width}px`);
       if (shots) await page.screenshot({ path: `${shots}/${viewport.width}-${r.replace(/[#/]+/g, "_") || "home"}.png`, fullPage: false });
     }
+    // Clic en la tarjeta de una startup → consola Dualidad N4 con 33 agentes adaptada a esa empresa
+    await page.goto(`http://localhost:${PORT}/#/directorio`);
+    await page.click('[data-n4="aduanaflow"] p');
+    await page.waitForSelector("#n4-dialog[open] dualidad-n4");
+    const n4 = await page.$eval("#n4-dialog dualidad-n4", (el) => ({
+      nodes: el.shadowRoot.querySelectorAll("[data-node]").length,
+      root: el.shadowRoot.querySelector('[data-k="root"]').textContent,
+      ops: el.shadowRoot.querySelector('[data-k="domain"]').textContent,
+    }));
+    if (n4.nodes !== 33 || n4.root !== "ADUANAFLOW" || !n4.ops.includes("Clasificación documental")) errors.push(`consola N4: ${JSON.stringify(n4)}`);
+    await page.click("#n4-dialog-close");
+    if (await page.$("#n4-dialog[open]")) errors.push("el diálogo N4 no se cerró");
     // Flujo crítico: corrida de agente → aprobación → bitácora íntegra
     await page.goto(`http://localhost:${PORT}/#/agentes?s=aduanaflow`);
     await page.click("#run button[type=submit]");
