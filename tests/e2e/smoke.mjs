@@ -30,9 +30,22 @@ try {
       if (overflow) errors.push(`${r}: desbordamiento horizontal a ${viewport.width}px`);
       if (shots) await page.screenshot({ path: `${shots}/${viewport.width}-${r.replace(/[#/]+/g, "_") || "home"}.png`, fullPage: false });
     }
-    // Clic en la tarjeta de una startup → red orquestada estilo Obsidian + Claude adaptada a esa empresa
+    // Clic en la tarjeta de una startup → consola Dualidad N4 con nodos y datos propios de esa empresa
     await page.goto(`http://localhost:${PORT}/#/directorio`);
     await page.click('[data-n4="aduanaflow"] p');
+    await page.waitForSelector("#n4-dialog[open] dualidad-n4");
+    const n4 = await page.$eval("#n4-dialog dualidad-n4", (el) => ({
+      nodes: el.shadowRoot.querySelectorAll("[data-node]").length,
+      root: el.shadowRoot.querySelector('[data-k="root"]').textContent,
+      ops: el.shadowRoot.querySelector('[data-k="domain"]').textContent,
+      orqs: [...el.shadowRoot.querySelectorAll(".lbl-orq")].map((t) => t.textContent),
+      worker: Boolean(el.shadowRoot.querySelector('[data-node="EXPE-01"]')),
+    }));
+    if (n4.nodes !== 33 || n4.root !== "ADUANAFLOW" || !n4.ops.includes("Clasificación documental") || n4.orqs.join() !== "EXPE,CLAS,SEGU" || !n4.worker) errors.push(`consola N4: ${JSON.stringify(n4)}`);
+    await page.waitForTimeout(2500);
+    if (shots) await page.screenshot({ path: `${shots}/${viewport.width}-dualidad.png`, fullPage: false });
+    // Pestaña Red → red orquestada estilo Obsidian + Claude
+    await page.click("#n4-tab-red");
     await page.waitForSelector("#n4-dialog[open] .red-graph .red-node");
     await page.waitForSelector("#n4-dialog .red-log li:nth-child(3)");
     const red = await page.evaluate(() => ({
@@ -51,16 +64,6 @@ try {
     await page.press("#red-q", "Enter");
     const answer = await page.textContent("#n4-dialog .red-note h3");
     if (answer !== "Riesgo · Calidad de datos") errors.push(`pregunta a Claude abrió: ${answer}`);
-    if (shots) await page.screenshot({ path: `${shots}/${viewport.width}-red.png`, fullPage: false });
-    // Pestaña Dualidad → consola N4 con 33 agentes
-    await page.click("#n4-tab-dualidad");
-    await page.waitForSelector("#n4-dialog[open] dualidad-n4");
-    const n4 = await page.$eval("#n4-dialog dualidad-n4", (el) => ({
-      nodes: el.shadowRoot.querySelectorAll("[data-node]").length,
-      root: el.shadowRoot.querySelector('[data-k="root"]').textContent,
-      ops: el.shadowRoot.querySelector('[data-k="domain"]').textContent,
-    }));
-    if (n4.nodes !== 33 || n4.root !== "ADUANAFLOW" || !n4.ops.includes("Clasificación documental")) errors.push(`consola N4: ${JSON.stringify(n4)}`);
     await page.click("#n4-dialog-close");
     if (await page.$("#n4-dialog[open]")) errors.push("el diálogo N4 no se cerró");
     // Flujo crítico: corrida de agente → aprobación → bitácora íntegra

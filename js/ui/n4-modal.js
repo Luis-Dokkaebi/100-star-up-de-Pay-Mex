@@ -1,8 +1,10 @@
 // Consola Dualidad N4 por startup: al dar clic en la tarjeta (o en «Ver orquestación N4»)
 // se abre un diálogo con las dos hojas de 33 agentes adaptadas a los procesos de esa empresa.
 // El web component vive en n4/dualidad-n4.js (copia de Luis-Dokkaebi/Pay-Mex-deep-supplier).
-// La primera pestaña es la red orquestada estilo Obsidian + Claude (js/ui/red-view.js).
+// Pestaña por defecto: la consola Dualidad con un enjambre propio de cada startup (js/domain/enjambre.js).
+// Segunda pestaña: la red orquestada estilo Obsidian + Claude (js/ui/red-view.js).
 import { findStartup } from "../domain/portfolio.js";
+import { enjambreDe } from "../domain/enjambre.js";
 import { mountRed } from "./red-view.js";
 
 const DIALOG_ID = "n4-dialog";
@@ -32,8 +34,8 @@ function ensureDialog() {
         <h2 id="n4-dialog-title"></h2>
       </div>
       <div class="n4-tabs" role="tablist" aria-label="Vistas de la orquestación">
-        <button type="button" role="tab" id="n4-tab-red" aria-controls="n4-dialog-body" data-tab="red">Red · Obsidian + Claude</button>
         <button type="button" role="tab" id="n4-tab-dualidad" aria-controls="n4-dialog-body" data-tab="dualidad">Dualidad N4 · 33 agentes</button>
+        <button type="button" role="tab" id="n4-tab-red" aria-controls="n4-dialog-body" data-tab="red">Red · Obsidian + Claude</button>
       </div>
       <a class="btn" id="n4-dialog-ficha" href="#/">Ver ficha</a>
       <button class="btn btn-primary" type="button" id="n4-dialog-close">Cerrar</button>
@@ -79,16 +81,17 @@ function showTab(dialog, tab) {
   }
   const el = document.createElement("dualidad-n4");
   for (const [k, v] of Object.entries(n4Attributes(s))) el.setAttribute(k, v);
+  el.enjambre = enjambreDe(s);
   body.replaceChildren(el);
 }
 
-/** Abre la orquestación de la startup indicada (pestaña «red» por defecto); devuelve false si no existe. */
-export function openN4(slug, opener = null, tab = "red") {
+/** Abre la orquestación de la startup indicada (pestaña «dualidad» por defecto); devuelve false si no existe. */
+export function openN4(slug, opener = null, tab = "dualidad") {
   const s = findStartup(slug);
   if (!s) return false;
   const dialog = ensureDialog();
   dialog.querySelector("#n4-dialog-eyebrow").textContent = `${s.id} · ${s.vertical} · Orquestación semántica recursiva autoevolutiva · Nivel 4`;
-  dialog.querySelector("#n4-dialog-title").textContent = `${s.name} × Pay Mex · Red orquestada`;
+  dialog.querySelector("#n4-dialog-title").textContent = `${s.name} × Pay Mex · Dualidad N4`;
   dialog.querySelector("#n4-dialog-ficha").setAttribute("href", `#/startup/${s.slug}`);
   dialog.startup = s;
   showTab(dialog, tab);
