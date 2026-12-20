@@ -10,6 +10,12 @@
  *
  * Fuente canónica: Luis-Dokkaebi/Pay-Mex-deep-supplier · n4/dualidad-n4.js
  * Copiar este archivo tal cual a public/n4/ de cada sitio; no editar las copias.
+ *
+ * Enjambre a la medida (opcional): antes de insertar el elemento, asigna la propiedad `enjambre` con los
+ * orquestadores y trabajadores de cada hoja. Si no pasa la validación (3 orquestadores, 29 trabajadores,
+ * fases de la hoja), se usa el enjambre por defecto. Ver validCustomSheet().
+ *   el.enjambre = { a: { title, domain, rule, rootOutput, scope: [[etiqueta, valor], ...], orqs: [{ code, name, phase, output, workers: [[nombre, fase, etiqueta, salida, permiso], ...] }] },
+ *                   b: { ... }, phases: { "03": "Nombre de fase", ... } };
  * Es un solo archivo a propósito (se copia sin build a muchos repositorios), por eso pasa de 800 líneas.
  * Compatible con CSP estricta (script-src 'self', sin estilos en línea): estilos por adoptedStyleSheets y CSSOM.
  *
@@ -329,6 +335,68 @@
 
   const codeOf = (name, fallback) => slugify(name).toUpperCase().replace(/-/g, "").slice(0, 10) || fallback;
 
+  /* ---------- Enjambre a la medida (propiedad `enjambre`) ---------- */
+  const SHEET_PHASES = Object.freeze({ a: new Set(["03", "04", "07", "08"]), b: new Set(["01", "02", "05", "06", "07"]) });
+  const MAX_NAME = 60;
+  const MAX_TEXT = 180;
+  const isText = (v) => typeof v === "string" && v.trim().length > 0;
+
+  /** Una hoja personalizada es válida con 3 orquestadores de código único, 29 trabajadores y fases propias de la hoja. */
+  function validCustomSheet(spec, phases) {
+    if (!spec || !Array.isArray(spec.orqs) || spec.orqs.length !== 3) return false;
+    const codes = new Set();
+    let workers = 0;
+    for (const o of spec.orqs) {
+      if (!o || typeof o.code !== "string" || !/^[A-Z0-9]{2,6}$/.test(o.code) || codes.has(o.code)) return false;
+      if (!isText(o.name) || !isText(o.output) || !phases.has(o.phase) || !Array.isArray(o.workers)) return false;
+      codes.add(o.code);
+      for (const w of o.workers) {
+        if (!Array.isArray(w) || w.length !== 5 || !w.every(isText) || !phases.has(w[1]) || !TAGS.includes(w[2])) return false;
+      }
+      workers += o.workers.length;
+    }
+    return workers === TOTAL_AGENTS - 4;
+  }
+
+  /** Orquestadores de una hoja personalizada, con textos recortados. */
+  function customOrqs(rootCode, spec) {
+    return spec.orqs.map((o) => ({
+      id: `${rootCode}-ORQ-${o.code}`, name: clip(o.name.trim(), MAX_NAME), phase: o.phase, output: clip(o.output.trim(), MAX_TEXT),
+      workers: o.workers.map(([name, phase, tag, output, permission]) => [clip(name.trim(), MAX_NAME), phase, tag, clip(output.trim(), MAX_TEXT), clip(permission.trim(), 40)]),
+    }));
+  }
+
+  /** Filas «Mitad de …»: hasta 4 pares [etiqueta, valor] de texto. */
+  const validScope = (scope) => Array.isArray(scope) && scope.length > 0 && scope.length <= 4
+    && scope.every((row) => Array.isArray(row) && row.length === 2 && row.every(isText));
+
+  /** Sustituye agentes y textos de una hoja por los de la hoja personalizada (si es válida). */
+  function withCustom(sheet, spec, phases, rootPhase) {
+    if (!validCustomSheet(spec, phases)) return sheet;
+    const text = (v, fallback) => (isText(v) ? clip(v.trim(), MAX_TEXT) : fallback);
+    const rootOutput = text(spec.rootOutput, sheet.agents[0].output);
+    return Object.freeze({
+      ...sheet,
+      title: isText(spec.title) ? clip(spec.title.trim(), 90) : sheet.title,
+      domain: text(spec.domain, sheet.domain),
+      rule: text(spec.rule, sheet.rule),
+      scope: validScope(spec.scope) ? Object.freeze(spec.scope.map(([k, v]) => Object.freeze([clip(k.trim(), 24), clip(v.trim(), 120)]))) : sheet.scope,
+      agents: buildSheet(sheet.root, rootOutput, rootPhase, customOrqs(codeOf(sheet.root, sheet.id.toUpperCase()), spec)),
+    });
+  }
+
+  /** Aplica la propiedad `enjambre` al modelo por defecto; lo que no sea válido se queda como estaba. */
+  function applyCustom(model, custom) {
+    if (!custom || typeof custom !== "object") return model;
+    const names = custom.phases && typeof custom.phases === "object" ? custom.phases : {};
+    return Object.freeze({
+      ...model,
+      a: withCustom(model.a, custom.a, SHEET_PHASES.a, "03"),
+      b: withCustom(model.b, custom.b, SHEET_PHASES.b, "01"),
+      phases: Object.freeze(model.phases.map((ph) => (isText(names[ph.id]) ? Object.freeze({ ...ph, name: clip(names[ph.id].trim(), 24) }) : ph))),
+    });
+  }
+
   /** Arma las dos hojas (33 agentes cada una), sus reglas y propuestas a partir del perfil. */
   function buildSheets(perfil) {
     const r = mulberry32(hashString(`agentes:${perfil.key}`));
@@ -446,7 +514,7 @@
     return null;
   }
 
-  const CORE = Object.freeze({ TOTAL_AGENTS, TAGS, LOCKED_RULES, SITIOS, procesosDeIdea, perfilDeEmpresa, resolvePerfil, buildSheets, initialState, reduce, statusOf, parseControl, tickMs });
+  const CORE = Object.freeze({ TOTAL_AGENTS, TAGS, LOCKED_RULES, SITIOS, procesosDeIdea, perfilDeEmpresa, resolvePerfil, buildSheets, validCustomSheet, applyCustom, initialState, reduce, statusOf, parseControl, tickMs });
   if (typeof globalThis !== "undefined") globalThis.DualidadN4Core = CORE;
   if (typeof HTMLElement === "undefined" || typeof customElements === "undefined" || customElements.get("dualidad-n4")) return;
 
@@ -827,7 +895,7 @@ footer.phases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px
     setup() {
       this.teardown();
       this.perfil = resolvePerfil(this.readAttrs());
-      this.model = buildSheets(this.perfil);
+      this.model = applyCustom(buildSheets(this.perfil), this.enjambre);
       this.states = { a: initialState("a"), b: initialState("b") };
       this.view = this.getAttribute("hoja") === "2" ? "b" : "a";
       this.confirmed = new Set();
