@@ -30,9 +30,30 @@ try {
       if (overflow) errors.push(`${r}: desbordamiento horizontal a ${viewport.width}px`);
       if (shots) await page.screenshot({ path: `${shots}/${viewport.width}-${r.replace(/[#/]+/g, "_") || "home"}.png`, fullPage: false });
     }
-    // Clic en la tarjeta de una startup → consola Dualidad N4 con 33 agentes adaptada a esa empresa
+    // Clic en la tarjeta de una startup → red orquestada estilo Obsidian + Claude adaptada a esa empresa
     await page.goto(`http://localhost:${PORT}/#/directorio`);
     await page.click('[data-n4="aduanaflow"] p');
+    await page.waitForSelector("#n4-dialog[open] .red-graph .red-node");
+    await page.waitForSelector("#n4-dialog .red-log li:nth-child(3)");
+    const red = await page.evaluate(() => ({
+      nodes: document.querySelectorAll("#n4-dialog .red-node").length,
+      edges: document.querySelectorAll("#n4-dialog .red-edge").length,
+      note: document.querySelector("#n4-dialog .red-note h3")?.textContent,
+      proceso: Boolean(document.querySelector('#n4-dialog [data-id="Proceso · Clasificación documental"]')),
+    }));
+    if (red.nodes < 20 || red.edges < red.nodes || red.note !== "ADUANAFLOW" || !red.proceso) errors.push(`red: ${JSON.stringify(red)}`);
+    if (viewport.width > 1100) {
+      await page.click('#n4-dialog .red-node[data-id="Claude · Orquestador"] .red-dot', { force: true });
+      const opened = await page.textContent("#n4-dialog .red-note h3");
+      if (opened !== "Claude · Orquestador") errors.push(`clic en nodo abrió: ${opened}`);
+    }
+    await page.fill("#red-q", "riesgo de calidad de datos");
+    await page.press("#red-q", "Enter");
+    const answer = await page.textContent("#n4-dialog .red-note h3");
+    if (answer !== "Riesgo · Calidad de datos") errors.push(`pregunta a Claude abrió: ${answer}`);
+    if (shots) await page.screenshot({ path: `${shots}/${viewport.width}-red.png`, fullPage: false });
+    // Pestaña Dualidad → consola N4 con 33 agentes
+    await page.click("#n4-tab-dualidad");
     await page.waitForSelector("#n4-dialog[open] dualidad-n4");
     const n4 = await page.$eval("#n4-dialog dualidad-n4", (el) => ({
       nodes: el.shadowRoot.querySelectorAll("[data-node]").length,
